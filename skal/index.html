@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Skål</title>
+  <meta name="description" content="Tell øl og drinker med gjengen. Samle merker og klatre på topplista.">
+  <meta name="theme-color" content="#140c06">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Hjem-skjerm-app på iPhone -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Skål">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <!-- ============ AUTH ============ -->
+  <main id="auth" class="auth" hidden>
+    <div class="auth__brand">
+      <div class="logo" aria-hidden="true">
+        <span class="logo__foam"></span><span class="logo__glass"></span>
+      </div>
+      <h1 class="auth__title">Skål<span>.</span></h1>
+      <p class="auth__tag">Tell pilsene. Samle merker.<br>Slå kompisene.</p>
+    </div>
+
+    <form id="authForm" class="card auth__card" novalidate>
+      <div class="seg" role="tablist" aria-label="Velg">
+        <button type="button" role="tab" class="seg__btn is-active" data-mode="login" aria-selected="true">Logg inn</button>
+        <button type="button" role="tab" class="seg__btn" data-mode="register" aria-selected="false">Ny bruker</button>
+      </div>
+
+      <label class="field">
+        <span class="field__label">Navn</span>
+        <input id="fName" name="name" autocomplete="username" autocapitalize="words" maxlength="20" required placeholder="F.eks. Kristian">
+      </label>
+
+      <label class="field">
+        <span class="field__label">PIN-kode (4 sifre)</span>
+        <input id="fPin" name="pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="current-password" required placeholder="••••">
+      </label>
+
+      <div class="register-only" hidden>
+        <span class="field__label">Velg figur</span>
+        <div id="emojiPick" class="emoji-pick" role="radiogroup" aria-label="Velg figur"></div>
+
+        <label class="field" id="codeField" hidden>
+          <span class="field__label">Gruppekode</span>
+          <input id="fCode" name="code" autocomplete="off" autocapitalize="none" placeholder="Fra den som delte lenken">
+        </label>
+      </div>
+
+      <p id="authErr" class="form-err" role="alert"></p>
+      <button class="btn btn--primary btn--block" id="authSubmit">Logg inn</button>
+    </form>
+  </main>
+
+  <!-- ============ APP ============ -->
+  <div id="shell" class="shell" hidden>
+    <header class="top">
+      <div class="top__brand">Skål<span>.</span></div>
+      <button class="avatar-btn" id="meBtn" aria-label="Min profil"></button>
+    </header>
+
+    <!-- LOGG -->
+    <section class="view is-active" id="view-log" aria-label="Logg">
+      <div class="hero card">
+        <div class="hero__glass" aria-hidden="true">
+          <svg viewBox="0 0 100 140" class="glass">
+            <defs>
+              <clipPath id="glassClip"><path d="M14 8 H86 L78 128 Q77 134 70 134 H30 Q23 134 22 128 Z"/></clipPath>
+              <linearGradient id="beerGrad" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="#ffcc4d"/><stop offset="1" stop-color="#e57a00"/>
+              </linearGradient>
+            </defs>
+            <g clip-path="url(#glassClip)">
+              <rect x="0" y="0" width="100" height="140" fill="rgba(255,240,210,.05)"/>
+              <g id="beerFill" class="glass__fill">
+                <rect x="0" y="0" width="100" height="160" fill="url(#beerGrad)"/>
+                <path class="glass__foamtop" d="M0 0 Q12 -9 25 0 T50 0 T75 0 T100 0 V8 H0Z" fill="#fff3dc"/>
+              </g>
+              <g class="glass__bubbles" id="bubbles"></g>
+            </g>
+            <path d="M14 8 H86 L78 128 Q77 134 70 134 H30 Q23 134 22 128 Z" fill="none" stroke="rgba(255,240,210,.55)" stroke-width="3"/>
+            <path d="M26 20 L31 118" stroke="rgba(255,255,255,.25)" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="hero__stats">
+          <p class="eyebrow">I kveld</p>
+          <p class="big-num" id="tonightPts">0</p>
+          <p class="hero__sub" id="tonightBreak">Ingenting ennå – tid for en kald en?</p>
+          <div class="progress" aria-hidden="true"><span id="msBar"></span></div>
+          <p class="hero__ms" id="msText"></p>
+        </div>
+      </div>
+
+      <p class="rank-chip" id="rankChip" hidden></p>
+
+      <div class="actions">
+        <button class="drink-btn drink-btn--beer" data-type="beer" aria-label="Logg en øl, 1 poeng">
+          <span class="drink-btn__emoji" aria-hidden="true">🍺</span>
+          <span class="drink-btn__label">Øl</span>
+          <span class="drink-btn__pts">+1</span>
+        </button>
+        <button class="drink-btn drink-btn--drink" data-type="drink" aria-label="Logg en drink, 1,5 poeng">
+          <span class="drink-btn__emoji" aria-hidden="true">🍸</span>
+          <span class="drink-btn__label">Drink</span>
+          <span class="drink-btn__pts">+1,5</span>
+        </button>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><span class="stat__n" id="sTotal">0</span><span class="stat__l">poeng totalt</span></div>
+        <div class="stat"><span class="stat__n" id="sWeek">0</span><span class="stat__l">denne uka</span></div>
+        <div class="stat"><span class="stat__n" id="sBadges">0</span><span class="stat__l">merker</span></div>
+      </div>
+
+      <h2 class="h2">Dine siste</h2>
+      <ul class="list" id="myList"></ul>
+    </section>
+
+    <!-- TOPPLISTE -->
+    <section class="view" id="view-board" aria-label="Toppliste">
+      <div class="seg seg--wide" role="tablist" aria-label="Periode" id="periodSeg">
+        <button role="tab" class="seg__btn is-active" data-period="tonight" aria-selected="true">I kveld</button>
+        <button role="tab" class="seg__btn" data-period="week" aria-selected="false">Uke</button>
+        <button role="tab" class="seg__btn" data-period="all" aria-selected="false">Totalt</button>
+      </div>
+      <ol class="board" id="board"></ol>
+
+      <h2 class="h2">Siste aktivitet</h2>
+      <ul class="list feed" id="feed"></ul>
+    </section>
+
+    <!-- MERKER -->
+    <section class="view" id="view-badges" aria-label="Merker">
+      <div class="badges-head card">
+        <p class="eyebrow">Samlingen din</p>
+        <p class="big-num big-num--sm"><span id="bCount">0</span><small> / <span id="bTotal">0</span></small></p>
+        <div class="progress"><span id="bBar"></span></div>
+      </div>
+      <div class="badge-grid" id="badgeGrid"></div>
+    </section>
+
+    <nav class="tabs" aria-label="Hovedmeny">
+      <button class="tabs__btn is-active" data-view="log"><span aria-hidden="true">🍺</span>Logg</button>
+      <button class="tabs__btn" data-view="board"><span aria-hidden="true">🏆</span>Toppliste</button>
+      <button class="tabs__btn" data-view="badges"><span aria-hidden="true">🎖️</span>Merker</button>
+    </nav>
+  </div>
+
+  <!-- Install hint (iOS Safari) -->
+  <div class="install" id="install" hidden>
+    <p><strong>Legg Skål på hjemskjermen</strong><br>Trykk <span class="ios-share" aria-label="Del">⬆︎</span> Del og så «Legg til på Hjem-skjerm».</p>
+    <button class="install__x" id="installX" aria-label="Lukk">✕</button>
+  </div>
+
+  <!-- Sheet -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet__backdrop" data-close></div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet__grip" aria-hidden="true"></div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Badge unlocked -->
+  <div class="celebrate" id="celebrate" hidden>
+    <div class="celebrate__card" role="dialog" aria-modal="true" aria-labelledby="celTitle">
+      <p class="eyebrow">Nytt merke!</p>
+      <div class="celebrate__emoji" id="celEmoji"></div>
+      <h3 id="celTitle"></h3>
+      <p id="celDesc"></p>
+      <button class="btn btn--primary btn--block" id="celOk">Skål! 🍻</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

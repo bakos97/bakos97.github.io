@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="20%" r="85%">
+      <stop offset="0" stop-color="#4a2a10"/><stop offset="1" stop-color="#140c06"/>
+    </radialGradient>
+    <linearGradient id="beer" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffd668"/><stop offset=".5" stop-color="#ffb22e"/><stop offset="1" stop-color="#e06f00"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="430" rx="150" ry="22" fill="#000" opacity=".35"/>
+  <path d="M150 150 H362 L340 418 Q338 436 318 436 H194 Q174 436 172 418 Z" fill="url(#beer)"/>
+  <path d="M184 178 L200 400" stroke="#fff" stroke-opacity=".45" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="280" cy="330" r="7" fill="#fff6e0" opacity=".7"/>
+  <circle cx="310" cy="270" r="5" fill="#fff6e0" opacity=".7"/>
+  <circle cx="262" cy="240" r="6" fill="#fff6e0" opacity=".6"/>
+  <g fill="#fff3dc">
+    <circle cx="170" cy="150" r="40"/><circle cx="222" cy="122" r="50"/><circle cx="290" cy="124" r="48"/><circle cx="345" cy="150" r="40"/>
+    <rect x="150" y="140" width="212" height="40" rx="10"/>
+    <circle cx="352" cy="200" r="20"/>
+  </g>
+  <circle cx="416" cy="118" r="34" fill="#ff5d8f"/>
+</svg>
