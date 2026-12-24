@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Julegave til deg</title>
+<meta name="claude:search" content="A Norwegian Christmas gift page. A 3D globe drawn as a red glass Christmas bauble hangs from a spruce branch; open it to fly from home to ten destinations, pick a favourite and reveal a travel gift card for two. Interactive globe, travel gift, Christmas card.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<style>
+@font-face{font-family:Young;src:url(young-serif.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Instrument;src:url(instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
+:root{color-scheme:dark;--gran:#0e3228;--dyp:#08231b;--snow:#fff8ee;--rod:#c41c2a;--gull:#f0c36a;--blekk:#1d2a24}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 42%,#1f5a47,var(--gran) 48%,var(--dyp));color:var(--snow);font:17px/1.5 Instrument,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#klode{touch-action:none;cursor:grab}#klode:active{cursor:grabbing}
+#gren,#sno{pointer-events:none}
+#gren{height:46%;transition:transform 1.6s cubic-bezier(.6,0,.3,1)}
+body:is([data-steg=hjem],[data-steg=steder]) #gren{transform:translateY(-105%)}
+h1,h2{font:400 clamp(34px,5vw,52px)/1.05 Young,Georgia,serif;margin:0;text-wrap:balance}
+p{margin:0}
+button{font:600 17px/1.2 Instrument,system-ui,sans-serif;min-height:48px;padding:12px 24px;border:0;border-radius:99px;background:var(--rod);color:#fff;cursor:pointer}
+button:hover{background:#a91522}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gull);outline-offset:3px}
+button.lys{background:#eadccb;color:var(--blekk)}button.lys:hover{background:#dfcdb8}
+
+section{outline:0;position:fixed;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
+body[data-steg=start] #start,body[data-steg=hjem] #hjem,body[data-steg=steder] #steder,body[data-steg=kort] #kort{opacity:1;visibility:visible;transition-delay:.25s}
+#start{left:0;right:0;bottom:max(5vh,24px);padding:0 20px;text-align:center;display:grid;gap:14px;justify-items:center}
+#start p{max-width:34ch}
+#start button{background:var(--gull);color:var(--blekk);margin-top:6px}#start button:hover{background:#ffd88a}
+.panel{left:max(4vw,16px);top:50%;transform:translateY(-50%);width:min(400px,42vw);background:var(--snow);color:var(--blekk);border-radius:20px;padding:28px;display:grid;gap:16px;box-shadow:0 24px 60px #04150f80}
+.panel h2{color:#8f101b}
+#pris{display:grid;gap:8px}
+#pris b{font:700 28px/1.1 Instrument,system-ui,sans-serif;display:block}
+#stolpe{height:12px;border-radius:9px;background:#eadccb;overflow:hidden}
+#stolpe i{display:block;height:100%;background:var(--rod);border-radius:9px;transition:width .8s}
+small{font-size:14px;line-height:1.4;color:#51605a}
+.rad{display:flex;gap:10px;align-items:center}
+.rad .vil{flex:1}
+.pil{width:48px;padding:0;flex:none}
+.pil svg{width:20px;height:20px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+#merker{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#merker button{position:absolute;left:0;top:0;min-height:0;padding:14px 8px;background:none;color:var(--blekk);font-size:14px;line-height:1;pointer-events:auto;white-space:nowrap;will-change:transform}
+#merker span{display:block;padding:6px 10px;border-radius:99px;background:var(--snow);box-shadow:0 2px 8px #3a050a55}
+#merker .paa{z-index:3}#merker .paa span{background:var(--gull)}
+#merker .hus{pointer-events:none;z-index:2}#merker .hus span{background:var(--gran);color:var(--snow)}
+#merker [hidden]{display:none}
+
+#kort{inset:0;display:grid;place-content:center;justify-items:center;gap:22px;padding:20px;overflow:auto;background:#08231b8c;text-align:center}
+#bill{width:min(560px,calc(100vw - 40px));background:var(--snow);color:var(--blekk);border-radius:18px;display:grid;grid-template-columns:minmax(0,1fr) 132px;text-align:left;box-shadow:0 30px 80px #0008;overflow:hidden}
+#bill>div{padding:26px;display:grid;gap:14px;align-content:space-between}
+#bill .stubb{background:var(--rod);color:#fff;border-left:3px dashed var(--snow);text-align:center;align-content:center;justify-items:center;padding:20px 12px}
+#bill strong{font:700 clamp(40px,10vw,68px)/1 Instrument,system-ui,sans-serif;letter-spacing:-.03em;color:#8f101b;white-space:nowrap}
+#bill .stubb svg{width:84px;fill:var(--snow)}
+#bill .rute{font-size:20px;font-weight:600;line-height:1.25}
+#feil{left:0;right:0;top:20%;text-align:center;padding:20px}
+
+@media(max-width:760px){
+ .panel{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));top:auto;transform:none;width:auto;padding:20px;gap:11px}
+ .panel h2{font-size:32px}.panel p{font-size:16px}#pris b{font-size:24px}
+}
+@media(max-width:460px){#bill{grid-template-columns:minmax(0,1fr) 92px}#bill>div{padding:20px}#bill .stubb svg{width:64px}}
+@media(max-height:640px){.panel p.om{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-steg="start">
+<canvas id="klode" aria-label="Jordkloden som en rød julekule. Dra for å snu den."></canvas>
+<div id="merker"></div>
+<canvas id="gren" aria-hidden="true"></canvas>
+<canvas id="sno" aria-hidden="true"></canvas>
+
+<main>
+<section id="start">
+  <h1>God jul, kjæresten min</h1>
+  <p>I år har jeg pakket inn hele verden til deg.</p>
+  <button id="apne">Åpne gaven</button>
+</section>
+
+<section id="hjem" class="panel" tabindex="-1">
+  <h2>Her starter vi</h2>
+  <p><b id="adresse"></b></p>
+  <p>Flyplassen på Sola er rett borti veien. Derfra er det bare å velge en retning, du og jeg.</p>
+  <button id="ut">Hvor kan vi dra?</button>
+</section>
+
+<section id="steder" class="panel" tabindex="-1">
+  <h2 id="navn"></h2>
+  <p class="om" id="om"></p>
+  <div id="pris"><div><b id="sum"></b> fly tur-retur for oss to</div>
+    <div id="stolpe"><i></i></div>
+    <small id="igjen"></small></div>
+  <div class="rad">
+    <button class="pil lys" id="forrige" aria-label="Forrige sted"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="vil" id="velg">Hit vil jeg!</button>
+    <button class="pil lys" id="neste" aria-label="Neste sted"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <small>Anslag fra SAS’ laveste enveispriser fra Stavanger, desember 2026. Prisen varierer med dato.</small>
+</section>
+
+<section id="kort" tabindex="-1">
+  <h2>Da drar vi!</h2>
+  <div id="bill">
+    <div><span>Gavekort hos SAS</span><strong>6 000 kr</strong>
+      <span class="rute" id="rute"></span>
+      <small>Gyldig til julaften 2028. Du kan ombestemme deg helt til vi bestiller.</small></div>
+    <div class="stubb"><svg viewBox="-1.25 -1.25 2.5 2.5" id="rose" aria-hidden="true"></svg><b>For to</b></div>
+  </div>
+  <button id="igjenknapp" class="lys">Se på stedene igjen</button>
+</section>
+</main>
+
+<script type="module">
+// ---------- Innhold som er lett å endre ----------
+const HJEM = 'Hjemme i Tananger';
+const BUDSJETT = 6000;
+// enkel = SAS' laveste enveispris i kr per person fra Stavanger (des. 2026). side = hvor etiketten står.
+const STEDER = [
+ {n:'København', lat:55.68,lon:12.57,enkel:799,side:'h',om:'Nyhavn, smørrebrød og Tivoli. Perfekt når vi bare har en helg.'},
+ {n:'Praha',     lat:50.08,lon:14.44,enkel:913,side:'h',om:'Karlsbroen før byen våkner, og kalde øl i gamle kjellere etterpå.'},
+ {n:'Split',     lat:43.51,lon:16.44,enkel:536,side:'h',om:'Bading i Adriaterhavet, og middag innenfor murene til et romersk palass.'},
+ {n:'Roma',      lat:41.90,lon:12.50,enkel:686,side:'h',om:'Pasta, gelato og en mynt i Trevifontenen, så vi må komme tilbake.'},
+ {n:'Nice',      lat:43.70,lon:7.27, enkel:619,side:'v',om:'Blått hav, promenaden i kveldslys og en rask togtur til Monaco.'},
+ {n:'Barcelona', lat:41.39,lon:2.17, enkel:686,side:'v',om:'Gaudí på dagen, tapas på kvelden og strand midt imellom.'},
+ {n:'Málaga',    lat:36.72,lon:-4.42,enkel:686,side:'v',om:'Sol når det blåser som verst på Jæren, og sardiner grillet på stranda.'},
+ {n:'Paris',     lat:48.86,lon:2.35, enkel:936,side:'v',om:'Croissanter til frokost, Seinen på kvelden og ingen planer mellom.'},
+ {n:'Reykjavík', lat:64.15,lon:-21.94,enkel:536,side:'h',om:'Varme kilder, fossefall og nordlys hvis vi har flaks.'},
+ {n:'Tromsø',    lat:69.65,lon:18.96,enkel:554,side:'v',om:'Nordlys om vinteren, midnattssol om sommeren. Ta med ullundertøy.'},
+];
+const HUS = {lat:58.94,lon:5.59};
+// -------------------------------------------------
+
+const $=i=>document.getElementById(i), ro=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const kr=n=>n.toLocaleString('nb-NO').replace(/\s/g,'\u00a0')+'\u00a0kr';
+const rund=n=>Math.ceil(n/100)*100;
+let valgt=0, klode=null;
+$('adresse').textContent=HJEM;
+$('rose').innerHTML=[...Array(8)].map((_,i)=>`<path transform="rotate(${i*45+22.5})" d="M.09 0L.66-.2 1.2 0 .66.2z"/>`).join('');
+
+function steg(s){document.body.dataset.steg=s;if(s!=='start')$(s).focus({preventScroll:true});klode?.steg(s)}
+function sted(i){
+  valgt=(i+STEDER.length)%STEDER.length;const d=STEDER[valgt],sum=rund(d.enkel*4);
+  $('navn').textContent=d.n;$('om').textContent=d.om;$('sum').textContent='Fra ca. '+kr(sum);
+  $('stolpe').firstChild.style.width=sum/BUDSJETT*100+'%';
+  $('igjen').textContent=`Da er det rundt ${kr(BUDSJETT-sum)} igjen på gavekortet.`;
+  $('rute').textContent='Stavanger til '+d.n+' og hjem igjen';
+  klode?.fly(valgt);
+}
+$('apne').onclick=()=>steg('hjem');
+$('ut').onclick=()=>{steg('steder');sted(0)};
+$('forrige').onclick=()=>sted(valgt-1);
+$('neste').onclick=()=>sted(valgt+1);
+$('velg').onclick=()=>steg('kort');
+$('igjenknapp').onclick=()=>steg('steder');
+addEventListener('keydown',e=>{if(document.body.dataset.steg!=='steder')return;
+  if(e.key==='ArrowRight')sted(valgt+1);if(e.key==='ArrowLeft')sted(valgt-1)});
+
+// ---------- Granbar og snø ----------
+const lerret=(c)=>{const r=Math.min(devicePixelRatio,2);c.width=c.clientWidth*r;c.height=c.clientHeight*r;const x=c.getContext('2d');x.scale(r,r);return x};
+function gren(){
+  const c=$('gren'),x=lerret(c),W=c.clientWidth,H=c.clientHeight;let f=7;const rnd=()=>(f=(f*16807)%2147483647)/2147483647;
+  const farger=['#0b2a20','#174a39','#22654c','#37805f'];x.lineCap='round';
+  const kvist=(x0,y0,a,L,lag)=>{
+    const n=Math.round(L/2.2);
+    for(let i=0;i<n;i++){const t=i/n,b=a+Math.sin(t*2)*.18,px=x0+Math.cos(b)*L*t,py=y0+Math.sin(b)*L*t+t*t*L*.08;
+      for(const s of[-1,1]){const l=(1-t*.55)*(17+rnd()*13),v=b+s*(.62+rnd()*.35);x.strokeStyle=farger[Math.min(3,lag+(rnd()*2|0))];x.lineWidth=1.7;
+        x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(v)*l,py+Math.sin(v)*l);x.stroke()}}
+  };
+  const S=Math.max(W,620);
+  for(let lag=0;lag<3;lag++)for(let i=0;i<9;i++){const u=(i+.5*(lag&1)+rnd()*.4)/8,m=Math.abs(u-.5)*2;
+    kvist(W/2+(u-.5)*S*1.15,-26,Math.PI/2+(u-.5)*-.5+(rnd()-.5)*.8,(H*.3+H*.52*m**1.5)*(1-lag*.17),lag)}
+  for(let i=0;i<Math.round(S/60);i++){const u=rnd(),m=Math.abs(u-.5)*2,px=W/2+(u-.5)*S*1.1,py=8+rnd()*H*(.14+.5*m**1.5);
+    const g=x.createRadialGradient(px,py,0,px,py,24);g.addColorStop(0,'#ffe7a8');g.addColorStop(.16,'#ffd27acc');g.addColorStop(1,'#ffc75a00');x.fillStyle=g;x.fillRect(px-24,py-24,48,48)}
+}
+let sx,flak=[];
+function sno(){const c=$('sno');sx=lerret(c);const n=Math.min(90,innerWidth/9);
+  flak=[...Array(n|0)].map(()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:.8+Math.random()*2.2,f:Math.random()*6}))}
+function tegnSno(dt,t){sx.clearRect(0,0,innerWidth,innerHeight);sx.fillStyle='#fffc';sx.beginPath();
+  for(const p of flak){p.y+=dt*(14+p.r*14);if(p.y>innerHeight+5)p.y=-5;const px=p.x+Math.sin(t*.6+p.f)*14;sx.moveTo(px+p.r,p.y);sx.arc(px,p.y,p.r,0,7)}sx.fill()}
+gren();sno();if(ro)tegnSno(0,0);
+
+// ---------- Kloden ----------
+async function lagKlode(){
+  const T=await import('./three.module.min.js');
+  const c=$('klode'),R=new T.WebGLRenderer({canvas:c,antialias:true,alpha:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=T.NoToneMapping;
+  const S=new T.Scene(),K=new T.PerspectiveCamera(32,1,.02,40),rad=Math.PI/180;
+  const punkt=(la,lo,r=1)=>new T.Vector3(Math.cos(lo*rad)*Math.cos(la*rad),Math.sin(la*rad),-Math.sin(lo*rad)*Math.cos(la*rad)).multiplyScalar(r);
+
+  // Omgivelser som speiles i glasset: et vindu og lyslenker
+  {const e=document.createElement('canvas');e.width=1024;e.height=512;const x=e.getContext('2d');
+   const g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#3d6a59');g.addColorStop(.5,'#16382d');g.addColorStop(1,'#05120e');x.fillStyle=g;x.fillRect(0,0,1024,512);
+   x.fillStyle='#fff6e4';for(const o of[90,600]){for(let i=0;i<2;i++)for(let j=0;j<2;j++)x.fillRect(o+i*46,90+j*52,40,46)}
+   for(let i=0;i<70;i++){x.beginPath();x.arc(i*15,265+Math.sin(i*.55)*46,3.5,0,7);x.fillStyle='#ffd98a';x.fill()}
+   const t=new T.CanvasTexture(e);t.mapping=T.EquirectangularReflectionMapping;t.colorSpace=T.SRGBColorSpace;
+   const p=new T.PMREMGenerator(R);S.environment=p.fromEquirectangular(t).texture;S.environmentIntensity=.55}
+  S.add(new T.AmbientLight('#fff',1.5));
+  const sol=new T.DirectionalLight('#fff3dd',2.3);K.add(sol);sol.position.set(-2.5,2.6,2);K.add(sol.target);sol.target.position.set(0,0,-4);S.add(K);
+
+  const laster=new T.TextureLoader(),bilde=async u=>{const t=await laster.loadAsync(u);t.colorSpace=T.SRGBColorSpace;t.anisotropy=R.capabilities.getMaxAnisotropy();return t};
+  const kart=await Promise.all(['verden.webp','europa.webp','hjemme.webp'].map(bilde));
+  const G=new T.Group();S.add(G);
+  const glass=[];
+  const kule=(t,r,L,Tp,w,h,a,b)=>{const m=new T.Mesh(new T.SphereGeometry(r,a,b,(L+180)*rad,w*rad,(90-Tp)*rad,h*rad),new T.MeshPhysicalMaterial({map:t,roughness:.8,clearcoat:1,clearcoatRoughness:.1}));G.add(m);glass.push(m.material)};
+  kule(kart[0],1,-180,90,360,180,256,128);
+  kule(kart[1],1.0004,-28,73,72,41,128,80);
+  kule(kart[2],1.0008,2,61,8,4,32,16);
+
+  // Oppheng
+  const gull=new T.MeshStandardMaterial({color:'#e9b24c',metalness:.85,roughness:.28});
+  const del=(g,y)=>{const m=new T.Mesh(g,gull);m.position.y=y;G.add(m);return m};
+  del(new T.CylinderGeometry(.13,.15,.13,40),1.035);del(new T.TorusGeometry(.145,.018,12,40),.985).rotation.x=Math.PI/2;
+  del(new T.TorusGeometry(.065,.012,12,40),1.15);del(new T.CylinderGeometry(.005,.005,4,8),3.21);
+
+  // Nåler, ruter og fly
+  const knott=new T.SphereGeometry(1,20,16),mR=new T.MeshStandardMaterial({color:'#0e4a37',roughness:.4}),mG=new T.MeshStandardMaterial({color:'#f0b63f',roughness:.35});
+  const hus=punkt(HUS.lat,HUS.lon);
+  const nal=(p,m)=>{const k=new T.Mesh(knott,m);k.position.copy(p);G.add(k);return k};
+  const husNal=nal(hus,mG);
+  const linje=new T.MeshBasicMaterial({color:'#0e4a37'});
+  const ruter=STEDER.map(d=>{
+    const p=punkt(d.lat,d.lon),v=hus.angleTo(p),pts=[];
+    for(let i=0;i<=64;i++){const t=i/64;pts.push(hus.clone().multiplyScalar(Math.sin((1-t)*v)).addScaledVector(p,Math.sin(t*v)).divideScalar(Math.sin(v)).multiplyScalar(1.002+Math.sin(t*Math.PI)*v*.22))}
+    const kurve=new T.CatmullRomCurve3(pts),m=new T.Mesh(new T.TubeGeometry(kurve,96,.003*Math.max(.32,v*2.2),8),linje);m.visible=false;G.add(m);
+    return{...d,p,v,kurve,m,nal:nal(p,mR)}});
+  const form=new T.Shape();[[0,1],[.12,.75],[.12,.3],[.95,-.2],[.95,-.38],[.12,-.12],[.1,-.62],[.36,-.82],[.36,-.96],[0,-.86],[-.36,-.96],[-.36,-.82],[-.1,-.62],[-.12,-.12],[-.95,-.38],[-.95,-.2],[-.12,.3],[-.12,.75]].forEach(([a,b],i)=>i?form.lineTo(a,b):form.moveTo(a,b));
+  const flyet=new T.Mesh(new T.ExtrudeGeometry(form,{depth:.12,bevelEnabled:false}),new T.MeshStandardMaterial({color:'#f7c04a',roughness:.4,side:T.DoubleSide}));
+  flyet.visible=false;G.add(flyet);
+
+  // Etiketter
+  const M=$('merker'),etikett=(txt,kl)=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=txt;b.append(s);b.className=kl;b.hidden=true;M.append(b);return b};
+  const hE=etikett('Hjemme','hus');hE.tabIndex=-1;
+  ruter.forEach((r,i)=>{r.e=etikett(r.n,'');r.e.onclick=()=>sted(i)});
+
+  // Kamera
+  let W,H,st='start',aktiv=-1,ft=1;
+  const na={lat:24,lon:-6,d:6,x:0,y:0},mal={...na};
+  const smal=()=>W<=760;
+  const hel=r=>Math.hypot(1,H/(2*r*Math.tan(16*rad))); // avstand som gir kula radius r piksler
+  function ramme(){
+    const pan=st==='hjem'||st==='steder'?$(st).getBoundingClientRect():null;
+    if(st==='start'){const topp=$('start').offsetTop,r=Math.min(W*.41,topp*.37);mal.x=0;mal.y=H/2-(topp-r-22);mal.d=hel(r)}
+    else if(st==='kort'){mal.x=mal.y=0;mal.lat=30;mal.d=hel(Math.min(W*.46,H*.36))}
+    else if(smal()){mal.x=0;mal.y=pan?(pan.height+12)/2:mal.y}
+    else{mal.x=pan?-(pan.right)/2:mal.x;mal.y=0}
+  }
+  // ledig plass i piksler: avstand som får en vinkel v inn i bildet
+  const avstand=v=>{const w=W-2*Math.abs(mal.x),h=H-2*Math.abs(mal.y),px=Math.min(w,h)*(smal()?.56:.68);return 1+Math.max(.32,2*Math.sin(v/2)/(2*Math.tan(16*rad))*H/px)};
+  function siktRute(){const r=ruter[aktiv],m=hus.clone().add(r.p).normalize();mal.lat=Math.asin(m.y)/rad;let lo=Math.atan2(-m.z,m.x)/rad;mal.lon=lo;mal.d=Math.min(4.6,avstand(r.v))}
+  function str(){W=innerWidth;H=innerHeight;R.setSize(W,H,false);K.aspect=W/H;ramme();if(st==='steder'&&aktiv>=0)siktRute()}
+  str();Object.assign(na,mal);if(!ro)na.d*=1.25;
+  addEventListener('resize',str);
+
+  // Dra, knip og rull
+  const pek=new Map();let knip=0;
+  c.onpointerdown=e=>{pek.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture(e.pointerId);knip=0};
+  c.onpointermove=e=>{const f=pek.get(e.pointerId);if(!f)return;const ny=[e.clientX,e.clientY];pek.set(e.pointerId,ny);
+    if(pek.size===2){const[a,b]=[...pek.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]);if(knip)zoom(knip/l);knip=l;return}
+    const k=(na.d-1)*2*Math.tan(16*rad)/H/rad;mal.lon-=(ny[0]-f[0])*k/Math.max(.3,Math.cos(mal.lat*rad));mal.lat=Math.max(-80,Math.min(80,mal.lat+(ny[1]-f[1])*k))};
+  c.onpointerup=c.onpointercancel=e=>{pek.delete(e.pointerId);knip=0};
+  const zoom=f=>{mal.d=1+Math.max(.15,Math.min(6,(mal.d-1)*f))};
+  c.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012))},{passive:false});
+
+  const q=new T.Vector3(),tan=new T.Vector3(),hoy=new T.Vector3(),mat=new T.Matrix4();
+  function merke(b,p,side,vis){
+    if(!vis||p.dot(K.position)<1.01){b.hidden=true;return}
+    b.hidden=false;q.copy(p).project(K);const x=(q.x+1)/2*W,y=(1-q.y)/2*H;
+    b.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(${side==='v'?'-100%':'0'},-50%)`;
+  }
+  let sist=performance.now();
+  function rute(t){
+    const dt=Math.min(.05,(t-sist)/1000);sist=t;const s=t/1000;
+    if(st==='start'&&!ro&&!pek.size)mal.lon=-6+Math.sin(s*.25)*34;
+    const k=ro?1:1-Math.exp(-dt*(pek.size?14:2.6));
+    let dl=((mal.lon-na.lon+540)%360+360)%360-180;na.lon+=dl*k;na.lat+=(mal.lat-na.lat)*k;na.x+=(mal.x-na.x)*k;na.y+=(mal.y-na.y)*k;
+    na.d=1+Math.exp(Math.log(na.d-1)+(Math.log(mal.d-1)-Math.log(na.d-1))*k);
+    K.position.copy(punkt(na.lat,na.lon,na.d));K.up.set(0,1,0);K.lookAt(0,0,0);K.setViewOffset(W,H,na.x,na.y,W,H);K.updateMatrixWorld();
+    const z=na.d-1;glass.forEach(m=>m.clearcoat=Math.min(1,Math.max(.02,(z-.8)/2.5))); // mindre gjenskinn på nært hold
+    husNal.scale.setScalar(z*.0085);
+    ft=ro?1:Math.min(1,ft+dt/2.2);const u=ft<.5?2*ft*ft:1-(2-2*ft)**2/2;
+    ruter.forEach((r,i)=>{const p=i===aktiv&&st!=='start';r.nal.visible=st!=='start'&&st!=='hjem';r.nal.scale.setScalar(z*(p?.0085:.0055));r.nal.material=p?mG:mR;
+      r.m.visible=p;if(p)r.m.geometry.setDrawRange(0,Math.floor(u*96)*48);merke(r.e,r.p,r.side,st==='steder');r.e.classList.toggle('paa',i===aktiv)});
+    merke(hE,hus,'v',st==='hjem'||st==='steder');
+    flyet.visible=aktiv>=0&&(st==='steder'||st==='kort');
+    if(flyet.visible){const r=ruter[aktiv],v=Math.min(.97,Math.max(.01,ro?.5:u*.97));flyet.position.copy(r.kurve.getPoint(v));r.kurve.getTangent(v,tan);
+      q.copy(flyet.position).normalize();hoy.crossVectors(tan,q).normalize();q.crossVectors(hoy,tan);mat.makeBasis(hoy,tan,q);flyet.quaternion.setFromRotationMatrix(mat);flyet.scale.setScalar(z*.034)}
+    R.render(S,K);if(!ro)tegnSno(dt,s);requestAnimationFrame(rute)
+  }
+  requestAnimationFrame(rute);
+  return{
+    steg(s){st=s;ramme();if(s==='steder'&&aktiv>=0)siktRute();if(s==='hjem'){mal.lat=HUS.lat;mal.lon=HUS.lon;mal.d=1.2}},
+    fly(i){aktiv=i;ft=0;ramme();siktRute()}
+  };
+}
+addEventListener('resize',()=>{gren();sno();if(ro)tegnSno(0,0)});
+lagKlode().then(k=>{klode=k;const s=document.body.dataset.steg;k.steg(s);if(s==='steder'||s==='kort')k.fly(valgt)})
+ .catch(e=>{console.error(e);$('start').querySelector('p').textContent='Kloden vil ikke lastes her, men gaven er like fin.'});
+</script>
+</body>
+</html>
