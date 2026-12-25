@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Play Your Numbers: a golf strategy game</title>
+  <meta name="description" content="A golf game that plays with your own distances and misses, then tells you whether the shot was a good idea." />
+  <meta name="theme-color" content="#0c0c14" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 28V4l13 5-13 5' fill='%23ff71ce' stroke='%23f0f0f8' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/golf.css" />
+</head>
+<body>
+
+  <!-- ======== START ======== -->
+  <main class="start" id="start">
+    <div class="start__inner">
+      <h1 class="start__title">Play Your Numbers</h1>
+      <p class="start__lead">Nine holes with your distances and your misses. After every shot you see whether the result came from the decision or the swing.</p>
+
+      <button class="btn btn--primary btn--wide" id="btn-resume" hidden>Continue round</button>
+      <button class="btn btn--primary btn--wide" id="btn-play">Play nine holes</button>
+
+      <section class="panel" aria-labelledby="you-h">
+        <div class="panel__head">
+          <h2 class="panel__title" id="you-h">Your golf</h2>
+          <button class="btn btn--small" id="btn-profile">Edit</button>
+        </div>
+        <p class="panel__text" id="you-text"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="set-h">
+        <h2 class="panel__title" id="set-h">Setup</h2>
+        <div class="fields">
+          <label class="field">Tees
+            <select id="set-tee"><option value="white">White</option><option value="yellow">Yellow</option><option value="red">Red</option></select>
+          </label>
+          <label class="field">Units
+            <select id="set-units"><option value="m">Metres</option><option value="yd">Yards</option></select>
+          </label>
+          <label class="field field--full">Shot pattern while aiming
+            <select id="set-assist">
+              <option value="full">Show it with wind and lie included</option>
+              <option value="stock">Show it for calm air, I judge the wind</option>
+              <option value="off">Hide it, like real golf</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="prac-h">
+        <h2 class="panel__title" id="prac-h">Practise one hole</h2>
+        <ol class="holes" id="hole-list"></ol>
+      </section>
+      <a class="start__back" href="../index.html">Back to the main site</a>
+    </div>
+  </main>
+
+  <!-- ======== GAME ======== -->
+  <div class="game" id="game" data-pane="map" hidden>
+    <header class="bar">
+      <button class="bar__btn" id="btn-menu" aria-label="Leave the course">&#10005;</button>
+      <div class="bar__hole"><strong id="hud-hole"></strong><span id="hud-info"></span></div>
+      <div class="bar__wind" id="hud-wind">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path id="wind-arrow" d="M12 3l6 9h-4v9h-4v-9H6z" fill="currentColor" /></svg>
+        <span id="hud-windtext"></span>
+      </div>
+      <button class="bar__btn bar__score" id="btn-card"><strong id="hud-score"></strong><span>Card</span></button>
+    </header>
+
+    <div class="stage">
+      <div class="pane pane--view" id="pane-view">
+        <canvas id="gl" aria-hidden="true"></canvas>
+        <canvas id="overlay" role="img" aria-label="View from behind the ball. Drag left or right to turn your aim."></canvas>
+      </div>
+      <div class="pane pane--map" id="pane-map">
+        <canvas id="map" tabindex="0" role="application" aria-label="Overhead map. Tap or drag to aim. Arrow keys also move the aim."></canvas>
+        <button class="chip" id="btn-zoom"></button>
+      </div>
+      <button class="chip chip--pane" id="btn-pane"></button>
+      <p class="toast" id="toast" role="status" hidden></p>
+      <p class="skip" id="skip" hidden>Tap to skip</p>
+    </div>
+
+    <section class="dock" id="dock" aria-label="Shot controls">
+      <div class="odds" id="odds">
+        <div class="odds__bar" id="odds-bar" aria-hidden="true"></div>
+        <p class="odds__text" id="odds-text"></p>
+      </div>
+      <div class="row">
+        <button class="step" id="aim-left" aria-label="Aim left">&#9664;</button>
+        <div class="club" id="club-box">
+          <button class="step" id="club-down" aria-label="Shorter club">&minus;</button>
+          <div class="club__name" aria-live="polite"><strong id="club-name"></strong><span id="club-dist"></span></div>
+          <button class="step" id="club-up" aria-label="Longer club">+</button>
+        </div>
+        <button class="step" id="aim-right" aria-label="Aim right">&#9654;</button>
+      </div>
+      <div class="row" id="types">
+        <div class="seg" role="radiogroup" aria-label="Shape" id="seg-shape">
+          <button role="radio" data-v="-1">Draw</button><button role="radio" data-v="0">Straight</button><button role="radio" data-v="1">Fade</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Height" id="seg-traj">
+          <button role="radio" data-v="-1">Low</button><button role="radio" data-v="0">Normal</button><button role="radio" data-v="1">High</button>
+        </div>
+      </div>
+      <div class="row row--hit">
+        <label class="swing" id="swing"><span>Swing <b id="swing-val"></b></span><input type="range" id="power" min="10" max="100" step="1" /></label>
+        <button class="btn btn--ghost" id="btn-caddie">Ask caddie</button>
+        <button class="btn btn--primary btn--hit" id="btn-hit">Hit</button>
+      </div>
+    </section>
+
+    <section class="review" id="review" aria-live="polite" hidden>
+      <h2 class="review__title" id="rv-title"></h2>
+      <p class="review__sub" id="rv-sub"></p>
+      <dl class="review__nums" id="rv-nums"></dl>
+      <p class="review__why" id="rv-why"></p>
+      <p class="review__legend" id="rv-legend" hidden><i class="dot dot--you"></i>Your pattern<i class="dot dot--best"></i>Caddie's pattern</p>
+      <button class="btn btn--primary btn--wide" id="btn-next">Next shot</button>
+    </section>
+  </div>
+
+  <!-- ======== PROFILE ======== -->
+  <dialog class="sheet" id="dlg-profile" aria-labelledby="pf-h">
+    <form method="dialog" class="sheet__head"><h2 id="pf-h">Your golf</h2><button class="bar__btn" aria-label="Close">&#10005;</button></form>
+    <div class="sheet__body">
+      <div class="fields">
+        <label class="field">Handicap <input type="number" id="pf-hcp" min="-5" max="54" step="0.1" inputmode="decimal" /></label>
+        <label class="field"><span>Driver carry (<span class="u"></span>)</span> <input type="number" id="pf-driver" min="60" max="350" inputmode="numeric" /></label>
+      </div>
+      <p class="hint">These two alone give you a typical bag for your level. Changing them resets the clubs below.</p>
+
+      <h3>From Gimmie: your round stats</h3>
+      <p class="hint">Gimmie has no export or public connection, so copy what it shows you. Leave blank anything you don't have.</p>
+      <div class="fields">
+        <label class="field">Fairways hit % <input type="number" id="st-fw" min="0" max="100" inputmode="numeric" /></label>
+        <label class="field">Putts per 18 <input type="number" id="st-putts" min="20" max="60" step="0.1" inputmode="decimal" /></label>
+        <label class="field field--full">Usual miss
+          <select id="st-miss"><option value="">Both sides</option><option value="left">Left</option><option value="right">Right</option></select>
+        </label>
+      </div>
+      <button class="btn" id="btn-stats">Use these stats</button>
+
+      <h3>From any tracker: your shots</h3>
+      <p class="hint">Paste rows or load a CSV with club and distance, one row per shot. Add how far offline if you have it, with left as a minus. The more shots, the more the pattern becomes yours.</p>
+      <textarea id="im-text" rows="5" spellcheck="false" aria-label="Shot rows" placeholder="club, distance, offline&#10;7 iron, 138, -6&#10;7 iron, 144, 9&#10;Driver, 214, 18"></textarea>
+      <div class="fields">
+        <label class="field">Distances are
+          <select id="im-kind"><option value="total">Total, from GPS</option><option value="carry">Carry</option></select>
+        </label>
+        <label class="field">In <select id="im-units"><option value="m">Metres</option><option value="yd">Yards</option></select></label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btn-import">Use these shots</button>
+        <label class="btn btn--ghost">Load CSV<input type="file" id="im-file" accept=".csv,.tsv,.txt,text/csv,text/plain" class="sr" /></label>
+      </div>
+      <p class="hint" id="pf-msg" role="status"></p>
+
+      <h3>Your clubs</h3>
+      <p class="hint">Spread is how far your usual miss goes: about two shots in three finish inside it. A minus bias means you miss left.</p>
+      <div class="clubs"><table>
+        <thead><tr><th scope="col">Club</th><th scope="col">Carry<br /><span class="u"></span></th><th scope="col">Left/right<br />spread &deg;</th><th scope="col">Long/short<br />spread %</th><th scope="col">Bias &deg;</th></tr></thead>
+        <tbody id="club-rows"></tbody>
+      </table></div>
+      <p class="hint">Everything stays in this browser.</p>
+    </div>
+    <form method="dialog" class="sheet__foot"><button class="btn btn--primary btn--wide">Done</button></form>
+  </dialog>
+
+  <!-- ======== SCORECARD ======== -->
+  <dialog class="sheet" id="dlg-card" aria-labelledby="cd-h">
+    <form method="dialog" class="sheet__head"><h2 id="cd-h">Scorecard</h2><button class="bar__btn" aria-label="Close">&#10005;</button></form>
+    <div class="sheet__body" id="card-body"></div>
+    <form method="dialog" class="sheet__foot"><button class="btn btn--primary btn--wide" id="card-done">Back to the course</button></form>
+  </dialog>
+
+  <noscript>This game needs JavaScript.</noscript>
+  <script src="js/physics.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/course.js"></script>
+  <script src="js/strategy.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
