@@ -35,6 +35,7 @@ like stepping into a neon-lit terminal from the future.
 ## Structure
 - `index.html` — Main portfolio page (hero, about, projects, skills, contact)
 - `projects/gender-disparities.html` — Existing data analysis project page
+- `golf/` — Golf career game (own CSS/JS, realistic course view; tests: `node --test golf/tests/golf.test.js`)
 - `css/style.css` — All styles (vaporwave theme, neon effects, responsive layout)
 - `js/main.js` — Retro grid canvas, glitch effects, typing animation, scroll interactions
 - `assets/` — Images and other static assets
