@@ -51,6 +51,15 @@
       pins: [[-6, 0], [5, 4], [3, -6]], note: 'Water the whole way up the left. Finish on dry land.' }
   ];
 
+  // Practice ground: a range with target greens, and a short-game area. Used by the drills.
+  var PRACTICE = {
+    range: { name: 'Range', par: 3, si: 0, path: [[0, 0], [0, 150], [0, 290]], fw: [14, 290, 46], green: [0, 130, 9, 8, 0, 0, 0.012],
+      targets: [[-22, 60, 7, 6, 0], [16, 90, 8, 7, 0], [-26, 165, 9, 8, 0], [20, 200, 10, 8, 0]], sand: [[-30, 128, 5, 4, 0], [34, 168, 5, 4, 0]],
+      profile: [[0, 2], [290, 2]], gap: 56, density: 0.9, pins: [[0, 0]], note: '' },
+    green: { name: 'Short game', par: 3, si: 0, path: [[0, 0], [0, 30], [0, 60]], fw: [10, 50, 30], green: [0, 34, 17, 15, 0, 0.010, 0.012],
+      sand: [[-2, 13.5, 8, 4.5, 0]], profile: [[0, 0], [60, 1]], gap: 40, density: 1, pins: [[0, 0]], note: '' }
+  };
+
   var TEES = { white: 0, yellow: 0.07, red: 0.17 };
 
   function smooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
@@ -105,7 +114,9 @@
   }
 
   function build(index, teeName, pinIndex) {
-    var h = HOLES[index], line = spline(h.path, 12), rand = rng(900 + index * 77);
+    var h = PRACTICE[index] || HOLES[index];
+    if (PRACTICE[index]) index = 20;
+    var line = spline(h.path, 12), rand = rng(900 + index * 77);
     var xs = line.map(function (p) { return p[0]; }), ys = line.map(function (p) { return p[1]; });
     var x0 = Math.floor(Math.min.apply(0, xs) - 85), x1 = Math.ceil(Math.max.apply(0, xs) + 85);
     if (h.ob && h.ob[1] != null) x1 = Math.min(x1, h.ob[1]);
@@ -145,7 +156,8 @@
         var ends = Math.max(h.fw[0] - n.along, n.along - h.fw[1]);
         fw = ends > -half ? Math.max(n.d - half, Math.sqrt(Math.pow(Math.max(0, ends + half), 2) + n.d * n.d) - half) : n.d - half;
       }
-      var gr = blob(g, x, y, 0.09), sa = 60, wa = 60, te = 60;
+      var gr = blob(g, x, y, 0.09); (h.targets || []).forEach(function (b) { gr = Math.min(gr, blob(b, x, y, 0.09)); });
+      var sa = 60, wa = 60, te = 60;
       h.sand.forEach(function (b) { sa = Math.min(sa, blob(b, x, y, 0.16)); });
       (h.water || []).forEach(function (b) { wa = Math.min(wa, blob(b, x, y, 0.07)); });
       sa = Math.max(sa, 1.2 - gr); // bunkers never eat into the putting surface
@@ -159,7 +171,7 @@
 
       z += 0.35 * smooth(1 - te / 5);
       var plane = gz + g[5] * (x - g[0]) + g[6] * (y - g[1]) + 0.10 * Math.sin((x - g[0]) * 0.28 + index) * Math.cos((y - g[1]) * 0.24);
-      z += (plane - z) * smooth(1 - (gr - 2) / 11);
+      z += (plane - z) * smooth(1 - ((h.targets ? blob(g, x, y, 0.09) : gr) - 2) / 11);
       z += 0.28 * smooth(1 - Math.abs(sa - 0.6) / 1.6) * smooth(gr / 2) - 1.0 * smooth(-sa / 2.2);
       z += (lvl - z) * smooth(1 - wa / 9);
 

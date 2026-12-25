@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Play Your Numbers: a golf strategy game</title>
-  <meta name="description" content="A golf game that plays with your own distances and misses, then tells you whether the shot was a good idea." />
+  <title>Road to Scratch: a golf career game</title>
+  <meta name="description" content="Start as a beginner with half a set and a slice. Train on the range, build a stock shot and climb five tours." />
   <meta name="theme-color" content="#0c0c14" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 28V4l13 5-13 5' fill='%23ff71ce' stroke='%23f0f0f8' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,28 +17,28 @@
   <!-- ======== START ======== -->
   <main class="start" id="start">
     <div class="start__inner">
-      <h1 class="start__title">Play Your Numbers</h1>
-      <p class="start__lead">Nine holes with your distances and your misses. After every shot you see whether the result came from the decision or the swing.</p>
+      <h1 class="start__title">Road to Scratch</h1>
+      <p class="start__lead">You have half a set, a slice and three training sessions a week. Groove a stock shot, learn to think your way round, and climb from the Beginner Series to the National Tour.</p>
 
-      <button class="btn btn--primary btn--wide" id="btn-resume" hidden>Continue round</button>
-      <button class="btn btn--primary btn--wide" id="btn-play">Play nine holes</button>
-
-      <section class="panel" aria-labelledby="you-h">
-        <div class="panel__head">
-          <h2 class="panel__title" id="you-h">Your golf</h2>
-          <button class="btn btn--small" id="btn-profile">Edit</button>
-        </div>
-        <p class="panel__text" id="you-text"></p>
+      <button class="btn btn--primary btn--wide" id="btn-career">Start a career</button>
+      <p class="hint" id="career-line"></p>
+      <section class="panel" id="new-career" aria-labelledby="nc-h" hidden>
+        <h2 class="panel__title" id="nc-h">Who are you?</h2>
+        <label class="field">Name <input type="text" id="nc-name" maxlength="20" autocomplete="off" placeholder="You" /></label>
+        <fieldset class="picks"><legend class="field">Before golf you were into</legend><div id="nc-bg"></div></fieldset>
+        <p class="hint" id="nc-warn">This replaces your current career.</p>
+        <button class="btn btn--primary btn--wide" id="nc-go">Begin</button>
       </section>
+      <button class="btn btn--ghost btn--wide" id="btn-restart" hidden>Start over</button>
 
       <section class="panel" aria-labelledby="set-h">
-        <h2 class="panel__title" id="set-h">Setup</h2>
+        <h2 class="panel__title" id="set-h">Settings</h2>
         <div class="fields">
-          <label class="field">Tees
-            <select id="set-tee"><option value="white">White</option><option value="yellow">Yellow</option><option value="red">Red</option></select>
-          </label>
           <label class="field">Units
             <select id="set-units"><option value="m">Metres</option><option value="yd">Yards</option></select>
+          </label>
+          <label class="field">Free play tees
+            <select id="set-tee"><option value="white">White</option><option value="yellow">Yellow</option><option value="red">Red</option></select>
           </label>
           <label class="field field--full">Shot pattern while aiming
             <select id="set-assist">
@@ -50,13 +50,58 @@
         </div>
       </section>
 
+      <details class="free"><summary>Free play with your own numbers</summary><div class="free__body">
+      <button class="btn btn--wide" id="btn-resume" hidden>Continue round</button>
+      <button class="btn btn--wide" id="btn-play">Play nine holes</button>
+
+      <section class="panel" aria-labelledby="you-h">
+        <div class="panel__head">
+          <h2 class="panel__title" id="you-h">Your golf</h2>
+          <button class="btn btn--small" id="btn-profile">Edit</button>
+        </div>
+        <p class="panel__text" id="you-text"></p>
+      </section>
+
       <section class="panel" aria-labelledby="prac-h">
         <h2 class="panel__title" id="prac-h">Practise one hole</h2>
         <ol class="holes" id="hole-list"></ol>
       </section>
+      </div></details>
       <a class="start__back" href="../index.html">Back to the main site</a>
     </div>
   </main>
+
+  <!-- ======== CAREER ======== -->
+  <div class="hub" id="hub" hidden>
+    <header class="hub__top">
+      <div class="hub__who"><div><strong id="hub-name"></strong><span id="hub-when"></span></div><button class="bar__btn" id="hub-exit" aria-label="Main menu">&#10005;</button></div>
+      <dl class="hub__stats">
+        <div><dt>Handicap</dt><dd id="hub-hcp"></dd></div>
+        <div><dt>Money</dt><dd id="hub-money"></dd></div>
+        <div><dt>Energy</dt><dd id="hub-energy"></dd><span class="meter"><i id="hub-energybar"></i></span></div>
+      </dl>
+    </header>
+    <main class="hub__main" id="hub-main"></main>
+    <nav class="tabs" aria-label="Career">
+      <button data-tab="week">Week</button><button data-tab="golfer">Golfer</button><button data-tab="bag">Bag</button><button data-tab="table">Table</button>
+    </nav>
+  </div>
+
+  <!-- ======== DRILL ======== -->
+  <div class="drill" id="drill" hidden>
+    <header class="bar">
+      <button class="bar__btn" id="dr-quit" aria-label="Leave the drill">&#10005;</button>
+      <div class="bar__hole"><strong id="dr-title"></strong><span id="dr-target"></span></div>
+      <span class="drill__count" id="dr-count"></span>
+    </header>
+    <div class="drill__view"><canvas id="dr-gl" aria-hidden="true"></canvas><canvas id="dr-over" aria-hidden="true"></canvas><p class="toast" id="dr-read" role="status"></p></div>
+    <div class="drill__pad">
+      <p class="hint" id="dr-tip"></p>
+      <canvas id="dr-pad" tabindex="0" role="application" aria-label="Swing pad. Drag back, then swipe through the ball. On a keyboard, hold space for the backswing and let go to swing."></canvas>
+    </div>
+  </div>
+
+  <dialog class="ask" id="dlg-ask" aria-labelledby="ask-h"><h2 id="ask-h"></h2><div class="ask__body" id="ask-body"></div></dialog>
 
   <!-- ======== GAME ======== -->
   <div class="game" id="game" data-pane="map" hidden>
@@ -184,6 +229,9 @@
   <script src="js/strategy.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/career.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/drill.js"></script>
+  <script src="js/hub.js"></script>
 </body>
 </html>

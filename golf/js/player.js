@@ -50,6 +50,12 @@
   function round1(v) { return Math.round(v * 10) / 10; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+  // Clubs this golfer carries. Free-play golfers carry the full set.
+  function bag(p) { return p.bag ? CLUBS.filter(function (c) { return p.bag.indexOf(c.id) >= 0; }) : CLUBS; }
+  // Longest club that is sensible from this surface.
+  function longest(p, surface) { return bag(p).filter(function (c) { return c.id !== 'DR' || surface === S.TEE; })[0]; }
+  function knows(p, shot) { return !p.shots || !!p.shots[shot]; }
+
   /* ---------- Launch conditions ---------- */
   var cache = {};
 
@@ -101,7 +107,7 @@
     var carry = Math.max(1.5, d.carry * p * lie.carry * (traj < 0 ? 0.9 : traj > 0 ? 0.94 : 1));
     var spin = c.spin * lie.spin * (traj < 0 ? 0.8 : traj > 0 ? 1.1 : 1) * (0.35 + 0.65 * p);
     var cal = calibrate(launch, spin, carry);
-    var tilt = shape * 9, extra = (shape ? 1.12 : 1) * (traj ? 1.08 : 1);
+    var tilt = shape * 9, extra = (shape ? 1.12 : 1) * (traj ? 1.08 : 1) * (profile.nerves || 1) * (surface === S.SAND ? profile.sand || 1 : 1);
     return {
       dir: spec.dir, launch: launch, spin: spin, cal: cal, tilt: tilt,
       startOffset: -tilt * cal.curve,
@@ -137,7 +143,8 @@
      than the all-in figure implied by Broadie's 50% make distances (5.8, 5.1, 3.8 ft). */
   function puttError(profile) {
     var h = clamp(profile.puttHcp, -6, 45);
-    return { sdDeg: 1.35 + 0.045 * h, sdPace: 0.07 + 0.0025 * h };
+    var pace = clamp(profile.paceHcp == null ? h : profile.paceHcp, -6, 45), n = profile.nerves || 1;
+    return { sdDeg: (1.35 + 0.045 * h) * n, sdPace: (0.07 + 0.0025 * pace) * n };
   }
 
   /* ---------- Real data ---------- */
@@ -313,7 +320,7 @@
   }
 
   Golf.player = {
-    CLUBS: CLUBS, BY_ID: BY_ID, createProfile: createProfile, defaultDriverCarry: defaultDriverCarry, prepare: prepare, sample: sample,
+    CLUBS: CLUBS, BY_ID: BY_ID, bag: bag, longest: longest, knows: knows, defaults: defaults, createProfile: createProfile, defaultDriverCarry: defaultDriverCarry, prepare: prepare, sample: sample,
     centre: centre, lieEffect: lieEffect, puttError: puttError, parseShots: parseShots, applyShots: applyShots,
     applyRoundStats: applyRoundStats, clubFromName: clubFromName, carryFromTotal: carryFromTotal
   };

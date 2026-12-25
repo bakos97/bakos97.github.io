@@ -12,7 +12,7 @@
   LAND[S.ROUGH] = ['rough', '#8a8a4a']; LAND[S.TREES] = ['trees', '#4a5d3a']; LAND[S.SAND] = ['bunker', '#e0c98f'];
   LAND.water = ['water', '#3aa0d8']; LAND.ob = ['out of bounds', '#f2f2f2'];
 
-  var store = load(), scene = null, map = null, hole = null, round = store.round || null, cur = null;
+  var store = load(), scene = null, map = null, hole = null, round = null, cur = null, me = store.profile;
   var spec = { club: 'DR', power: 1, shape: 0, traj: 0, dir: 0 }, putt = { dir: 0, len: 1 }, aimDist = 0, locked = false;
   var mode = 'aim', pattern = null, caddie = null, trail = null, zoom = 'near', cancelAdvice = null, cam = null, anim = null, loop = 0, refine = 0;
 
@@ -23,7 +23,7 @@
     s.settings = Object.assign({ tee: 'yellow', units: 'm', assist: 'full' }, s.settings);
     return s;
   }
-  function save() { store.round = round; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } }
+  function save() { if (round) store[round.career ? 'careerRound' : 'round'] = round; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } }
 
   /* ---------- Formatting ---------- */
   function yards() { return store.settings.units === 'yd'; }
@@ -42,27 +42,40 @@
     enter();
   }
 
-  function windFor(i) {
-    var r = P.rng(round.seed + i * 101), a = r() * Math.PI * 2, v = 0.5 + Math.pow(r(), 1.4) * 7;
-    return { x: Math.sin(a) * v, y: Math.cos(a) * v, speed: v };
+  // Career rounds can start part way, after simulated holes.
+  function careerRound() {
+    var c = store.career, e = c.event, open = store.careerRound;
+    if (open && !open.done && open.seed === e.seed) { round = open; if (round.finished) { advance(); return; } enter(); return; }
+    round = { career: true, tee: e.tee, seed: e.seed, holes: [0, 1, 2, 3, 4, 5, 6, 7, 8], pos: e.scores.length, log: [], strokes: 0, ball: null,
+      scores: e.scores.map(function (n, i) { return { hole: i, par: C.HOLES[i].par, strokes: n }; }) };
+    enter();
   }
 
   function enter() {
-    $('start').hidden = true; $('game').hidden = false;
+    $('start').hidden = $('hub').hidden = true; $('game').hidden = false;
+    var no = round.holes[round.pos];
+    me = round.career ? Golf.career.profile(store.career, { late: no >= 6, event: store.career.event.event }) : store.profile;
     if (!map) {
       map = Golf.map.create($('map'));
       try { scene = Golf.scene.create($('gl')); } catch (e) { console.error(e); scene = null; }
       if (!scene) { $('btn-pane').hidden = true; $('pane-view').hidden = true; }
     }
-    hole = C.build(round.holes[round.pos], store.settings.tee, round.seed + round.holes[round.pos]);
+    hole = C.build(no, round.tee || store.settings.tee, round.seed + no);
     if (scene) scene.setHole(hole);
     cur = round.ball || { x: hole.tee.x, y: hole.tee.y, surface: S.TEE };
-    cur.wind = windFor(round.holes[round.pos]);
+    cur.wind = Golf.career.wind(round.seed, no);
     setup();
-    if (round.strokes === 0) toast(hole.note, 4500);
+    if (round.strokes === 0) {
+      var lead = '';
+      if (round.career && store.career.event.event && round.pos > 0) {
+        var rows = Golf.career.board(store.career, round.pos), mine = rows.filter(function (x) { return x.me; })[0];
+        lead = 'You are ' + Golf.career.ord(mine.pos) + (mine.pos > 1 ? ', ' + (mine.total - rows[0].total) + ' behind ' + rows[0].name : ' and leading') + '. ';
+      }
+      toast(lead + hole.note, 5000);
+    }
   }
 
-  function sit() { return { ball: cur, surface: cur.surface, hole: hole, wind: cur.wind, profile: store.profile }; }
+  function sit() { return { ball: cur, surface: cur.surface, hole: hole, wind: cur.wind, profile: me }; }
   function isPutt() { return cur.surface === S.GREEN; }
   function toPin() { return Q.dist(cur, hole.pin); }
 
@@ -76,7 +89,7 @@
     spec.shape = 0; spec.traj = 0;
     if (isPutt()) { putt = { dir: dir, len: d * 1.04 + 0.35 }; }
     else {
-      var reach = Math.min(d, store.profile.clubs[cur.surface === S.TEE ? 'DR' : '3W'].carry);
+      var reach = Math.min(d, me.clubs[PL.longest(me, cur.surface).id].carry);
       if (d - reach > 25) {
         // Long holes start with the aim down the middle of the hole.
         var ln = hole.line, here = hole.along(cur.x, cur.y).i, i = here + 1;
@@ -99,9 +112,10 @@
   function setAim(dir, dist) {
     spec.dir = dir; aimDist = dist;
     if (locked) return;
-    var best = null, cl = store.profile.clubs;
-    if (dist < cl.LW.carry) { spec.club = 'SW'; spec.power = Math.max(0.1, Math.min(1, dist / cl.SW.carry)); return; }
-    PL.CLUBS.forEach(function (c) {
+    var best = null, cl = me.clubs;
+    var bag = PL.bag(me), last = bag[bag.length - 1].id, chip = bag.some(function (c) { return c.id === 'SW'; }) ? 'SW' : last;
+    if (dist < cl[last].carry) { spec.club = chip; spec.power = Math.max(0.1, Math.min(1, dist / cl[chip].carry)); return; }
+    bag.forEach(function (c) {
       if (c.id === 'DR' && cur.surface !== S.TEE) return;
       var e = Math.abs(cl[c.id].carry - dist);
       if (!best || e < best.e) best = { id: c.id, e: e };
@@ -110,7 +124,7 @@
   }
 
   function aimPoint() {
-    var d = isPutt() ? putt.len : store.profile.clubs[spec.club].carry * spec.power, a = (isPutt() ? putt.dir : spec.dir) * DEG;
+    var d = isPutt() ? putt.len : me.clubs[spec.club].carry * spec.power, a = (isPutt() ? putt.dir : spec.dir) * DEG;
     return { x: cur.x + Math.sin(a) * d, y: cur.y + Math.cos(a) * d };
   }
 
@@ -124,7 +138,7 @@
     if (!hole) return;
     var dock = $('review').hidden ? $('dock') : $('review');
     $('game').style.setProperty('--dock-h', dock.offsetHeight + 'px');
-    var pts = [], d = toPin(), drv = store.profile.clubs.DR.carry, cut = zoom === 'near' && d > drv * 1.45 ? drv * 1.35 : 1e9;
+    var pts = [], d = toPin(), drv = me.clubs[PL.longest(me, S.TEE).id].carry, cut = zoom === 'near' && d > drv * 1.45 ? drv * 1.35 : 1e9;
     var last = null;
     if (!isPutt()) {
       var here = hole.along(cur.x, cur.y).i;
@@ -144,8 +158,8 @@
     var aiming = mode === 'aim', o = { ball: cur, pin: hole.pin, putt: isPutt(), trail: trail };
     if (aiming) {
       o.aim = aimPoint();
-      if (isPutt()) { o.label = len(putt.len); if (store.settings.assist !== 'off') o.errors = PL.puttError(store.profile); }
-      else { o.label = len(store.profile.clubs[spec.club].carry * spec.power); if (store.settings.assist !== 'off') o.pattern = pattern; if (caddie) o.best = caddie.best; }
+      if (isPutt()) { o.label = len(putt.len); if (store.settings.assist !== 'off') o.errors = PL.puttError(me); }
+      else { o.label = len(me.clubs[spec.club].carry * spec.power); if (store.settings.assist !== 'off') o.pattern = pattern; if (caddie) o.best = caddie.best; }
     } else if (mode === 'review') {
       o.ballNow = trail && trail.length ? { x: trail[trail.length - 1][0], y: trail[trail.length - 1][1] } : null;
       if (caddie && !caddie.putt) { o.pattern = caddie.you; if (caddie.cost > 0.04) o.best = caddie.best; }
@@ -188,10 +202,10 @@
     }
     $('odds-bar').hidden = false;
     $('club-name').textContent = short(spec.club);
-    $('club-dist').textContent = 'Carries ' + len(store.profile.clubs[spec.club].carry * spec.power);
+    $('club-dist').textContent = 'Carries ' + len(me.clubs[spec.club].carry * spec.power);
     $('swing-val').textContent = pct(spec.power); $('power').value = Math.round(spec.power * 100);
     [['seg-shape', 'shape'], ['seg-traj', 'traj']].forEach(function (a) {
-      $(a[0]).querySelectorAll('button').forEach(function (b) { var on = +b.dataset.v === spec[a[1]]; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+      $(a[0]).querySelectorAll('button').forEach(function (b) { var on = +b.dataset.v === spec[a[1]]; var need = { shape: { '-1': 'draw', 1: 'fade' }, traj: { '-1': 'low', 1: 'high' } }[a[1]][b.dataset.v]; b.disabled = !!need && !PL.knows(me, need); b.title = b.disabled ? 'Learn this shot on the range' : ''; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
     });
     if (pattern) odds(pattern);
   }
@@ -255,7 +269,7 @@
       var m = scene.project(a.x, a.y, hole.land.height(a.x, a.y));
       if (m) {
         g.strokeStyle = '#fff'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x, m.y - 40 * k); g.stroke();
-        text(g, isPutt() ? len(putt.len) : len(store.profile.clubs[spec.club].carry * spec.power), m.x, m.y - 50 * k, k);
+        text(g, isPutt() ? len(putt.len) : len(me.clubs[spec.club].carry * spec.power), m.x, m.y - 50 * k, k);
       }
       var fp = scene.project(hole.pin.x, hole.pin.y, hole.land.height(hole.pin.x, hole.pin.y) + 2.3);
       if (fp && !isPutt() && fp.x > 0 && fp.x < cam.w) text(g, len(toPin()), fp.x, fp.y - 14 * k, k, '#fffb96');
@@ -303,15 +317,15 @@
     var s = sit(), path = [], end, e, adviceSpec;
     if (cancelAdvice) cancelAdvice();
     clearTimeout(refine);
-    var before = Q.expected(cur.surface, toPin(), store.profile.hcp, store.profile.puttHcp);
+    var before = Q.expected(cur.surface, toPin(), me.hcp, me.puttHcp);
     caddie = null;
     if (isPutt()) {
-      e = PL.puttError(store.profile); adviceSpec = copy(putt);
+      e = PL.puttError(me); adviceSpec = copy(putt);
       end = P.putt(cur, putt.dir + e.sdDeg * P.gauss(Math.random), Math.max(0.05, putt.len * (1 + e.sdPace * P.gauss(Math.random))), hole.land, { path: path });
       caddie = Q.advisePutt(s, adviceSpec);
     } else {
       adviceSpec = copy(spec);
-      var q = PL.prepare(store.profile, spec, cur.surface), l = PL.sample(q, Math.random), gust = 1 + 0.18 * P.gauss(Math.random);
+      var q = PL.prepare(me, spec, cur.surface), l = PL.sample(q, Math.random), gust = 1 + 0.18 * P.gauss(Math.random);
       end = P.shot(cur, l, { x: cur.wind.x * gust, y: cur.wind.y * gust }, hole.land, { path: path, rand: Math.random });
       end.launch = l;
       cancelAdvice = Q.advise(s, adviceSpec, function (r) { caddie = r; cancelAdvice = null; if (mode === 'review') verdict(); });
@@ -392,7 +406,7 @@
     if (n.judged) return;
     n.judged = true;
     $('btn-next').disabled = false; $('btn-next').focus({ preventScroll: true });
-    var after = o.holed ? 0 : n.gimme ? 1 : Q.expected(o.surface, Q.dist(o, hole.pin), store.profile.hcp, store.profile.puttHcp);
+    var after = o.holed ? 0 : n.gimme ? 1 : Q.expected(o.surface, Q.dist(o, hole.pin), me.hcp, me.puttHcp);
     var swing = o.strokes + after - you.mean, cost = Math.max(0, r.cost);
     var why = explain(n, r, cost), g = cost < 0.04 ? 'Smart' : cost < 0.12 ? 'Fine' : cost < 0.3 ? 'Loose' : 'Costly';
     nums([['Decision', cost < 0.04 ? 'Smart' : g + ', ' + '\u2212' + cost.toFixed(2)], ['Swing', Math.abs(swing) < 0.05 ? 'As expected' : (swing < 0 ? '+' : '\u2212') + Math.abs(swing).toFixed(2)]]);
@@ -412,7 +426,7 @@
 
   function describe(b, you) {
     var part = b.spec.power < 0.97 ? 'a ' + pct(b.spec.power) + ' ' : '', low = b.spec.traj < 0 ? ', kept low' : '';
-    var reach = store.profile.clubs[b.spec.club].carry * b.spec.power, d = Math.tan((b.spec.dir - you.spec.dir) * DEG) * reach;
+    var reach = me.clubs[b.spec.club].carry * b.spec.power, d = Math.tan((b.spec.dir - you.spec.dir) * DEG) * reach;
     var name = short(b.spec.club), same = b.spec.club === you.spec.club && Math.abs(b.spec.power - you.spec.power) < 0.06;
     var line = Math.abs(d) < Math.max(1.5, reach * 0.02) ? 'on your line' : sideWord(d) + ' of your line';
     return same ? 'the same shot aimed ' + line : part + name.charAt(0).toLowerCase() + name.slice(1) + low + ', ' + line;
@@ -447,6 +461,7 @@
   }
   function advance() {
     round.finished = false; round.strokes = 0; round.ball = null;
+    if (round.career) store.career.event.scores = round.scores.map(function (x) { return x.strokes; });
     if (round.pos < round.holes.length - 1) { round.pos++; save(); enter(); } else { round.done = true; save(); card(true); }
   }
 
@@ -475,7 +490,7 @@
     var log = round.log, lost = log.reduce(function (a, l) { return a + l.cost; }, 0), swing = log.reduce(function (a, l) { return a + l.swing; }, 0);
     b.textContent = '';
     $('cd-h').textContent = final ? 'How you did' : 'Scorecard';
-    $('card-done').textContent = final ? 'Back to the clubhouse' : 'Back to the course';
+    $('card-done').textContent = final ? (round.career ? 'See the results' : 'Back to the clubhouse') : 'Back to the course';
     if (played.length) b.append(el('p', strokes + ' (' + toPar(strokes - par) + ')', 'big'));
     if (log.length) {
       b.append(el('p', 'Decisions cost you ' + lost.toFixed(1) + ' strokes. Your swings were worth ' + (Math.abs(swing) < 0.05 ? 'nothing either way' : Math.abs(swing).toFixed(1) + (swing < 0 ? ' better' : ' worse') + ' than your average') + '.'));
@@ -520,11 +535,16 @@
     if (mode === 'fly') finish();
     if (cancelAdvice) { cancelAdvice(); cancelAdvice = null; }
     mode = 'home'; anim = null; clearTimeout(refine);
-    $('game').hidden = true; $('start').hidden = false;
-    var open = round && !round.done;
-    $('btn-resume').hidden = !open; $('btn-play').className = 'btn btn--wide' + (open ? '' : ' btn--primary');
+    $('game').hidden = true;
+    if (round && round.career) { round = null; Golf.hub.open(); return; }
+    $('hub').hidden = true; $('start').hidden = false;
+    $('btn-career').textContent = store.career ? 'Continue career' : 'Start a career';
+    $('career-line').textContent = store.career ? Golf.hub.line() : '';
+    $('btn-restart').hidden = !store.career; $('new-career').hidden = true;
+    var open = store.round && !store.round.done;
+    $('btn-resume').hidden = !open;
     $('btn-play').textContent = open ? 'Start a new nine' : 'Play nine holes';
-    if (open) $('btn-resume').textContent = 'Continue on hole ' + (round.holes[round.pos] + 1);
+    if (open) $('btn-resume').textContent = 'Continue on hole ' + (store.round.holes[store.round.pos] + 1);
     var p = store.profile, src = { handicap: 'Typical spread for your handicap.', stats: 'Shaped by your round stats.', shots: 'Shaped by your real shots.', edited: 'Your own numbers.' }[p.source];
     $('you-text').textContent = 'Handicap ' + p.hcp + '. Driver carries ' + len(p.clubs.DR.carry) + ', 7 iron ' + len(p.clubs['7I'].carry) + '. ' + src;
     ['tee', 'units', 'assist'].forEach(function (k) { $('set-' + k).value = store.settings[k]; });
@@ -559,10 +579,10 @@
 
   function bind() {
     $('btn-play').onclick = function () { newRound([0, 1, 2, 3, 4, 5, 6, 7, 8]); };
-    $('btn-resume').onclick = function () { if (round.finished) advance(); else enter(); };
+    $('btn-resume').onclick = function () { round = store.round; if (round.finished) advance(); else enter(); };
     $('btn-menu').onclick = home;
     $('btn-card').onclick = function () { card(false); };
-    $('dlg-card').addEventListener('close', function () { if (round.done) home(); });
+    $('dlg-card').addEventListener('close', function () { if (round && round.done) home(); });
     ['tee', 'units', 'assist'].forEach(function (k) { $('set-' + k).onchange = function () { store.settings[k] = this.value; save(); home(); }; });
 
     $('btn-profile').onclick = function () { say(''); fillProfile(); $('im-units').value = store.settings.units; $('dlg-profile').showModal(); $('dlg-profile').querySelector('.sheet__body').scrollTop = 0; };
@@ -661,10 +681,11 @@
   function stepClub(s) {
     if (mode !== 'aim') return;
     if (isPutt()) { putt.len = Math.max(0.3, Math.min(40, putt.len + s * Math.max(0.1, putt.len * 0.03))); refresh(); return; }
-    var i = Math.max(cur.surface === S.TEE ? 0 : 1, Math.min(PL.CLUBS.length - 1, PL.BY_ID[spec.club].order - s)), was = store.profile.clubs[spec.club].carry * spec.power, part = spec.power < 0.995;
-    spec.club = PL.CLUBS[i].id; locked = true;
+    var set = PL.bag(me).filter(function (c) { return c.id !== 'DR' || cur.surface === S.TEE; }), at = set.map(function (c) { return c.id; }).indexOf(spec.club);
+    var i = Math.max(0, Math.min(set.length - 1, at - s)), was = me.clubs[spec.club].carry * spec.power, part = spec.power < 0.995;
+    spec.club = set[i].id; locked = true;
     // Part swings keep their distance when the club changes. Full swings stay full.
-    if (part) spec.power = Math.max(0.1, Math.min(1, was / store.profile.clubs[spec.club].carry));
+    if (part) spec.power = Math.max(0.1, Math.min(1, was / me.clubs[spec.club].carry));
     refresh();
   }
   // Repeats while held down. Keyboard activation still arrives as a click.
@@ -677,5 +698,8 @@
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
-  bind(); home();
+  Golf.app = { store: store, save: save, home: home, careerRound: careerRound, len: len, toPar: toPar, el: el,
+    dropRound: function () { store.careerRound = null; round = null; save(); },
+    openRound: function () { var o = store.careerRound; return o && !o.done && store.career.event && o.seed === store.career.event.seed ? o : null; } };
+  bind();
 })(window);

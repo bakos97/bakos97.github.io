@@ -110,3 +110,62 @@ test('expected strokes rise with distance and handicap', function () {
   assert.ok(Q.expected(S.SAND, 30, 18) > Q.expected(S.FAIRWAY, 30, 18));
   assert.ok(Q.expected(S.GREEN, 0.3, 18) < 1.05);
 });
+
+/* ---------- Career ---------- */
+require('../js/career.js');
+var K = Golf.career;
+
+test('a new golfer is short, wild and slices', function () {
+  K.BACKGROUNDS.forEach(function (b) {
+    var c = K.create('A', b.id, 1), p = K.profile(c);
+    assert.ok(p.clubs['5W'].carry < 175 && p.clubs['5W'].sdDeg > 7 && p.clubs['5W'].bias > 3);
+    assert.deepEqual([c.hcp, c.bag.length, p.shots.draw], [54, 4, false]);
+  });
+});
+
+test('good reps beat simulated ones, and both beat sloppy ones', function () {
+  function gain(q) { var c = K.create('A', 'racket', 2); K.train(c, 'stock', q, '7I'); return c.groove['7I']; }
+  assert.ok(gain(0.95) > gain(null)); assert.ok(gain(null) > gain(0.05));
+});
+
+test('a grooved club is straighter and tighter', function () {
+  var c = K.create('A', 'racket', 2), a = K.profile(c).clubs['7I']; c.groove['7I'] = 90; var b = K.profile(c).clubs['7I'];
+  assert.ok(b.bias < 0.4 && b.sdDeg < a.sdDeg && b.mishit < a.mishit);
+});
+
+test('sessions, money and energy limit training', function () {
+  var c = K.create('A', 'racket', 3);
+  K.train(c, 'short', 1); K.train(c, 'lag', 1); K.train(c, 'gym');
+  assert.ok(K.train(c, 'rest').error); c.left = 3; c.money = 0; assert.ok(K.train(c, 'lesson', null, '7I').error);
+  c.energy = 5; assert.ok(K.train(c, 'gym').error); assert.ok(!K.train(c, 'rest').error);
+});
+
+test('learning a shot unlocks it', function () {
+  var c = K.create('A', 'racket', 4); for (var i = 0; i < 8 && c.learn.draw < 1; i++) { c.left = 3; c.did = []; c.money = 500; c.energy = 90; K.train(c, 'learn', 0.9, 'draw'); }
+  assert.equal(K.profile(c).shots.draw, true); assert.ok(i >= 2);
+});
+
+test('handicap follows the World Handicap System table', function () {
+  assert.equal(K.handicap([]), 54); assert.equal(K.handicap([40, 38, 45]), 36); assert.equal(K.handicap([40, 38, 45, 39, 41, 42]), 37.5);
+  assert.equal(K.handicap(Array.from({ length: 20 }, function (_, i) { return i + 1; })), 4.5); assert.equal(K.handicap([90, 90, 90]), 54);
+});
+
+test('a season plays through: scores, table, promotion rules', function () {
+  var c = K.create('Test', 'chess', 7), end = null, n = 0;
+  while (!end) {
+    if (c.offer) K.answer(c, true);
+    if (K.isEvent(c)) {
+      K.startWeekend(c); assert.equal(c.event.field.length, 11);
+      if (n++) for (var i = 0; i < 9; i++) c.event.scores.push(5); else for (i = 0; i < 9; i++) { var s = K.simHole(c, i); assert.ok(s >= 1 && s <= 10); }
+      assert.equal(K.board(c, 6).length, 12); end = K.finishWeekend(c).season;
+    } else end = K.skipWeekend(c);
+  }
+  assert.equal(end.pos, 1); assert.equal(end.up, true); assert.equal(c.tier, 1); assert.equal(c.season, 2); assert.equal(c.week, 1);
+  assert.ok(JSON.parse(JSON.stringify(c)).table.length === 12);
+});
+
+test('practice grounds are playable', function () {
+  var r = C.build('range', 'white', 0), g = C.build('green', 'white', 0);
+  assert.equal(r.land.surface(0, 0), S.TEE); assert.equal(g.land.surface(g.green.x, g.green.y), S.GREEN); assert.equal(g.land.surface(-2, 13), S.SAND);
+  assert.equal(r.land.surface(0, 130), S.GREEN); assert.equal(r.land.surface(-22, 60), S.GREEN);
+});

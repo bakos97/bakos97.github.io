@@ -78,7 +78,7 @@
   function candidates(sit) {
     var toPin = dist(sit.ball, sit.hole.pin), pinDir = bearing(sit.ball, sit.hole.pin), list = [], prof = sit.profile;
     var here = sit.hole.along(sit.ball.x, sit.ball.y).along;
-    var shortest = prof.clubs.LW.carry;
+    var clubs = PL.bag(prof), top = PL.longest(prof, sit.surface), shortest = prof.clubs[clubs[clubs.length - 1].id].carry;
     // Aim points: a fan around the pin, plus fans around the hole's line for doglegs.
     function dirsFor(reach) {
       var set = {}, span = toPin < 60 ? 8 : 16, st = toPin < 60 ? 2.7 : 2.7, a;
@@ -95,8 +95,8 @@
       }
       return Object.keys(set).map(Number);
     }
-    var trajs = sit.surface === S.TREES ? [0, -1] : [0];
-    PL.CLUBS.forEach(function (c) {
+    var trajs = sit.surface === S.TREES && PL.knows(prof, 'low') ? [0, -1] : [0];
+    clubs.forEach(function (c) {
       var carry = prof.clubs[c.id].carry * PL.lieEffect(sit.surface, c.id, 1).carry;
       var powers = [1];
       if (c.kind === 'wedge' && toPin < carry * 1.02) {
@@ -105,12 +105,37 @@
       if (c.id === 'DR' && sit.surface !== S.TEE) return;
       if (carry < Math.min(shortest, toPin * 0.5) && c.kind !== 'wedge') return;
       // From the tee or fairway a very short layup is never close to best.
-      if (sit.surface !== S.TREES && toPin > 260 && carry < toPin * 0.3) return;
+      if (sit.surface !== S.TREES && c !== top && toPin > 260 && carry < toPin * 0.3) return;
       powers.forEach(function (p) {
         dirsFor(carry * p).forEach(function (d) { trajs.forEach(function (t) { list.push({ club: c.id, power: p, shape: 0, traj: t, dir: d }); }); });
       });
     });
+    if (!list.length) list.push({ club: clubs[clubs.length - 1].id, power: 0.5, shape: 0, traj: 0, dir: pinDir });
     return list;
+  }
+
+  // A quick, decent choice for simulated rounds: a few aims with the obvious club, lightly sampled.
+  function quick(sit, seed) {
+    var prof = sit.profile, d = dist(sit.ball, sit.hole.pin), pinDir = bearing(sit.ball, sit.hole.pin), clubs = PL.bag(prof), picks = [], best = null;
+    var top = PL.longest(prof, sit.surface), last = clubs[clubs.length - 1], eff = PL.lieEffect(sit.surface, last.id, 1).carry * prof.clubs[last.id].carry;
+    if (d < eff) picks.push([last.id, Math.max(0.1, d * 0.92 / eff)]);
+    else {
+      var near = clubs.filter(function (c) { return c.id !== 'DR' || sit.surface === S.TEE; }).map(function (c) { return [c.id, Math.abs(prof.clubs[c.id].carry * PL.lieEffect(sit.surface, c.id, 1).carry - d * 0.96)]; }).sort(function (a, b) { return a[1] - b[1]; });
+      picks.push([near[0][0], 1]); if (near[1]) picks.push([near[1][0], 1]);
+      if (sit.surface === S.TREES || sit.surface === S.SAND) picks.push([last.id, 1]);
+    }
+    picks.forEach(function (p) {
+      var reach = prof.clubs[p[0]].carry * p[1], dirs = [pinDir, pinDir - 4, pinDir + 4];
+      if (reach < d - 25) {
+        var ln = sit.hole.line, i = sit.hole.along(sit.ball.x, sit.ball.y).i + 1;
+        while (i < ln.length - 1 && dist(sit.ball, { x: ln[i][0], y: ln[i][1] }) < reach) i++;
+        var c = bearing(sit.ball, { x: ln[i][0], y: ln[i][1] });
+        dirs = [c, c - 5, c + 5, pinDir];
+      }
+      if (sit.surface === S.TREES) dirs = dirs.concat([dirs[0] - 14, dirs[0] + 14]);
+      dirs.forEach(function (a) { var r = evaluate(sit, { club: p[0], power: p[1], shape: 0, traj: 0, dir: a }, 14, seed || 3); if (!best || r.mean < best.mean) best = r; });
+    });
+    return best.spec;
   }
 
   // Finds the best option and scores `mine` against it. Runs in slices so the page stays responsive.
@@ -154,19 +179,20 @@
     return { dir: dir, len: len, make: made / n, mean: mean / n, left: left / Math.max(1, n - made) };
   }
 
-  function advisePutt(sit, mine) {
+  function advisePutt(sit, mine, fast) {
     var d = dist(sit.ball, sit.hole.pin), pinDir = bearing(sit.ball, sit.hole.pin), best = null;
     // Solve the read: for each pace, correct the line until the roll finishes on the pin line.
-    [0.95, 1.02, 1.08, 1.15, 1.25, 1.38, 1.55, 1.75, 0.85, 0.72, 0.6].forEach(function (k) {
+    (fast ? [1.05, 1.25, 1.5, 0.85] : [0.95, 1.02, 1.08, 1.15, 1.25, 1.38, 1.55, 1.75, 0.85, 0.72, 0.6]).forEach(function (k) {
       var dir = pinDir, len = Math.max(0.3, d * k), end;
       for (var i = 0; i < 9; i++) {
         end = nearestPass(sit, dir, len, d, pinDir);
         if (Math.abs(end) < 0.01) break;
         dir -= Math.max(-14, Math.min(14, Math.atan2(end, d) / DEG));
       }
-      var r = evalPutt(sit, dir, len, 60, 11);
+      var r = evalPutt(sit, dir, len, fast ? 16 : 60, 11);
       if (!best || r.mean < best.mean) best = r;
     });
+    if (fast) return { best: best, putt: true };
     best = evalPutt(sit, best.dir, best.len, 300, 12);
     var you = mine ? evalPutt(sit, mine.dir, mine.len, 300, 12) : null;
     if (you && you.mean < best.mean) best = you;
@@ -186,6 +212,6 @@
     return side;
   }
 
-  Golf.strategy = { expected: expected, evaluate: evaluate, advise: advise, advisePutt: advisePutt, settle: settle, dist: dist, bearing: bearing, candidates: candidates };
+  Golf.strategy = { expected: expected, evaluate: evaluate, quick: quick, advise: advise, advisePutt: advisePutt, settle: settle, dist: dist, bearing: bearing, candidates: candidates };
   if (typeof module !== 'undefined') module.exports = Golf;
 })(typeof window !== 'undefined' ? window : globalThis);
